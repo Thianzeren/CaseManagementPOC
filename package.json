@@ -1,7 +1,9 @@
 {
   "name": "case-management-poc",
   "private": true,
-  "workspaces": ["packages/*"],
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "dev": "npm run dev --workspace=packages/server & npm run dev --workspace=packages/client",
     "dev:server": "npm run dev --workspace=packages/server",
@@ -10,5 +12,8 @@
     "test": "npm run test --workspaces",
     "db:migrate": "npm run db:migrate --workspace=packages/server",
     "db:seed": "npm run db:seed --workspace=packages/server"
+  },
+  "devDependencies": {
+    "ts-node": "^10.9.2"
   }
 }
