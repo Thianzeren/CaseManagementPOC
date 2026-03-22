@@ -1,0 +1,196 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CASE_OFFICER
+  SUPERVISOR
+  DOCUMENT_TEAM
+  SEARCH_TEAM_1
+  SEARCH_TEAM_2
+  CUSTOMER
+}
+
+enum CaseStatus {
+  OPEN
+  IN_PROGRESS
+  PENDING_APPROVAL
+  APPROVED
+  CLOSED
+}
+
+enum StageStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  BLOCKED
+  SKIPPED
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum TaskType {
+  IN_APP
+  EXTERNAL_SYSTEM
+  MANUAL
+}
+
+enum VoucherStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  SENT_TO_FINANCE
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  role      Role
+  createdAt DateTime @default(now())
+
+  assignedTasks    Task[]         @relation("AssignedTo")
+  createdCases     Case[]         @relation("CreatedBy")
+  approvedVouchers Voucher[]      @relation("ApprovedBy")
+  signatures       Signature[]
+  notifications    Notification[]
+  auditLogs        AuditLog[]
+}
+
+model Case {
+  id           String     @id @default(uuid())
+  caseNumber   String     @unique
+  title        String
+  description  String?
+  status       CaseStatus @default(OPEN)
+  currentStage Int        @default(1)
+  createdById  String
+  createdBy    User       @relation("CreatedBy", fields: [createdById], references: [id])
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  stages     CaseStage[]
+  tasks      Task[]
+  vouchers   Voucher[]
+  documents  Document[]
+  signatures Signature[]
+  auditLogs  AuditLog[]
+}
+
+model CaseStage {
+  id          String      @id @default(uuid())
+  caseId      String
+  case        Case        @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  stageNumber Int
+  name        String
+  status      StageStatus @default(PENDING)
+  startedAt   DateTime?
+  completedAt DateTime?
+
+  tasks Task[]
+
+  @@unique([caseId, stageNumber])
+}
+
+model Task {
+  id           String     @id @default(uuid())
+  caseId       String
+  case         Case       @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  stageId      String
+  stage        CaseStage  @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  type         TaskType   @default(IN_APP)
+  title        String
+  description  String?
+  assignedRole Role
+  assignedToId String?
+  assignedTo   User?      @relation("AssignedTo", fields: [assignedToId], references: [id])
+  status       TaskStatus @default(PENDING)
+  dueDate      DateTime?
+  completedAt  DateTime?
+  metadata     Json?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  voucher Voucher?
+}
+
+model Voucher {
+  id              String        @id @default(uuid())
+  caseId          String
+  case            Case          @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  taskId          String        @unique
+  task            Task          @relation(fields: [taskId], references: [id])
+  voucherNumber   String        @unique
+  description     String
+  amount          Float
+  payeeName       String
+  status          VoucherStatus @default(DRAFT)
+  approvedById    String?
+  approvedBy      User?         @relation("ApprovedBy", fields: [approvedById], references: [id])
+  approvedAt      DateTime?
+  sentToFinanceAt DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+model Document {
+  id          String   @id @default(uuid())
+  caseId      String
+  case        Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  title       String
+  fileName    String
+  fileType    String
+  filePath    String
+  fileSize    Int
+  isGenerated Boolean  @default(false)
+  uploadedBy  String
+  createdAt   DateTime @default(now())
+
+  signatures Signature[]
+}
+
+model Signature {
+  id            String   @id @default(uuid())
+  caseId        String
+  case          Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  documentId    String
+  document      Document @relation(fields: [documentId], references: [id])
+  signedById    String
+  signedBy      User     @relation(fields: [signedById], references: [id])
+  role          Role
+  signatureData String
+  signedAt      DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  caseId    String?
+  title     String
+  message   String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id            String   @id @default(uuid())
+  caseId        String?
+  case          Case?    @relation(fields: [caseId], references: [id], onDelete: SetNull)
+  action        String
+  details       Json?
+  performedById String
+  performedBy   User     @relation(fields: [performedById], references: [id])
+  performedAt   DateTime @default(now())
+}
