@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { taskService } from "../lib/services";
+import { taskService, reminderService } from "../lib/services";
 import { prisma } from "../lib/prisma";
 import { TaskStatus } from "@prisma/client";
 
@@ -30,6 +30,11 @@ router.post("/:id/assign", async (req, res) => {
   const { assignToUserId } = req.body;
   const task = await taskService.assignTask(req.params.id, assignToUserId, userId);
   res.json(task);
+});
+
+router.post("/check-reminders", async (_req, res) => {
+  const count = await reminderService.checkOverdueTasks();
+  res.json({ reminded: count });
 });
 
 export default router;
