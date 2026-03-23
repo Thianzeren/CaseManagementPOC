@@ -98,6 +98,9 @@ export class TaskService {
   }
 
   async areAllStageTasksComplete(stageId: string): Promise<boolean> {
+    const total = await this.prisma.task.count({ where: { stageId } });
+    if (total === 0) return false;
+
     const incomplete = await this.prisma.task.count({
       where: {
         stageId,
